@@ -251,10 +251,14 @@ export default function App() {
   const [notification, setNotification] = useState(null);
   const [celebrationXP, setCelebrationXP] = useState(null);
   const [emergencyMode, setEmergencyMode] = useState(false);
+  const [dailyPlan, setDailyPlan] = useState(() => {
+    const saved = loadState();
+    return saved?.dailyPlan || [];
+  });
 
   useEffect(() => {
-    saveState({ chapters, meta });
-  }, [chapters, meta]);
+    saveState({ chapters, meta, dailyPlan });
+  }, [chapters, meta, dailyPlan]);
 
   const notify = useCallback((msg, type = "success") => {
     setNotification({ msg, type });
@@ -299,6 +303,7 @@ export default function App() {
         [chId]: { ...ch, ...updates, revisionCount: newCount, lastRevised: today, nextRevision, srsLevel, status }
       };
     });
+    setDailyPlan(prev => prev.filter(id => id !== chId));
     setMeta(m => {
       const today = getDayKey();
       const studyDays = m.studyDays.includes(today) ? m.studyDays : [...m.studyDays, today];
@@ -469,9 +474,9 @@ export default function App() {
 
       <main style={{ maxWidth: 1400, margin: "0 auto", padding: "28px 24px", position: "relative", zIndex: 1 }}>
         {tab === "Dashboard" && <DashboardTab chapters={allChapters} meta={meta} setMeta={setMeta} subjects={SUBJECTS} overallProgress={overallProgress} revisedCount={revisedCount} totalChapters={totalChapters} strongCount={strongCount} todayRevised={todayRevised} dueToday={dueToday} emergencyMode={emergencyMode} setTab={setTab} notify={notify} />}
-        {tab === "Chapters" && <ChaptersTab chapters={chapters} setChapters={setChapters} subjects={SUBJECTS} subjectFilter={subjectFilter} setSubjectFilter={setSubjectFilter} statusFilter={statusFilter} setStatusFilter={setStatusFilter} selectedChapter={selectedChapter} setSelectedChapter={setSelectedChapter} markRevised={markRevised} notify={notify} />}
+        {tab === "Chapters" && <ChaptersTab chapters={chapters} setChapters={setChapters} subjects={SUBJECTS} subjectFilter={subjectFilter} setSubjectFilter={setSubjectFilter} statusFilter={statusFilter} setStatusFilter={setStatusFilter} selectedChapter={selectedChapter} setSelectedChapter={setSelectedChapter} markRevised={markRevised} notify={notify} dailyPlan={dailyPlan} setDailyPlan={setDailyPlan} />}
         {tab === "Analytics" && <AnalyticsTab chapters={allChapters} subjects={SUBJECTS} meta={meta} />}
-        {tab === "Planner" && <PlannerTab chapters={allChapters} subjects={SUBJECTS} meta={meta} setMeta={setMeta} notify={notify} />}
+        {tab === "Planner" && <PlannerTab chapters={allChapters} subjects={SUBJECTS} meta={meta} setMeta={setMeta} notify={notify} dailyPlan={dailyPlan} setDailyPlan={setDailyPlan} />}
         {tab === "Achieve" && <AchieveTab meta={meta} chapters={allChapters} />}
         {tab === "Focus" && <FocusTab pomState={pomState} setPomState={setPomState} meta={meta} />}
       </main>
@@ -616,7 +621,7 @@ function DashboardTab({ chapters, meta, setMeta, subjects, overallProgress, revi
   );
 }
 
-function ChaptersTab({ chapters, setChapters, subjects, subjectFilter, setSubjectFilter, statusFilter, setStatusFilter, selectedChapter, setSelectedChapter, markRevised, notify }) {
+function ChaptersTab({ chapters, setChapters, subjects, subjectFilter, setSubjectFilter, statusFilter, setStatusFilter, selectedChapter, setSelectedChapter, markRevised, notify, dailyPlan, setDailyPlan }) {
   const [editingNotes, setEditingNotes] = useState(false);
   const [localNotes, setLocalNotes] = useState("");
 
@@ -778,6 +783,17 @@ function ChaptersTab({ chapters, setChapters, subjects, subjectFilter, setSubjec
               <textarea value={localNotes} onChange={e => setLocalNotes(e.target.value)} placeholder="Key formulas, mistakes, mnemonics..." rows={3} style={{ width: "100%", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 10, padding: 10, fontSize: 12, color: "#e2e8f0", resize: "none", fontFamily: "inherit", outline: "none" }} />
             </div>
 
+            {/* Add to Daily Plan button */}
+            <div style={{ marginBottom: 12 }}>
+              <button onClick={() => {
+                const isInPlan = dailyPlan.includes(selectedChapter);
+                setDailyPlan(isInPlan ? dailyPlan.filter(id => id !== selectedChapter) : [...dailyPlan, selectedChapter]);
+                notify(isInPlan ? "📝 Removed from Daily Plan" : "✅ Added to Daily Plan");
+              }} style={{ width: "100%", padding: "12px 0", background: dailyPlan.includes(selectedChapter) ? "rgba(34,197,94,0.15)" : "rgba(100,116,139,0.15)", border: `1px solid ${dailyPlan.includes(selectedChapter) ? "rgba(34,197,94,0.3)" : "rgba(100,116,139,0.3)"}`, borderRadius: 10, fontSize: 13, fontWeight: 700, color: dailyPlan.includes(selectedChapter) ? "#22c55e" : "#64748b", cursor: "pointer", transition: "all 0.15s" }}>
+                {dailyPlan.includes(selectedChapter) ? "✓ Added to Daily Plan" : "+ Add to Daily Plan"}
+              </button>
+            </div>
+            
             {/* Mark as Revised buttons */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               <button onClick={() => doRevise(3)} style={{ padding: "12px 0", background: "linear-gradient(135deg, #7c3aed, #8b5cf6)", border: "none", borderRadius: 10, fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer", transition: "opacity 0.15s" }}
@@ -907,7 +923,7 @@ function AnalyticsTab({ chapters, subjects, meta }) {
   );
 }
 
-function PlannerTab({ chapters, subjects, meta, setMeta, notify }) {
+function PlannerTab({ chapters, subjects, meta, setMeta, notify, dailyPlan, setDailyPlan }) {
   const [planMode, setPlanMode] = useState("daily");
   const today = getDayKey();
 
@@ -945,33 +961,51 @@ function PlannerTab({ chapters, subjects, meta, setMeta, notify }) {
       </div>
 
       {planMode === "daily" && (
-        <div className="chart-mobile-stack" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
-          <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 20, padding: 24 }}>
-            <h3 style={{ margin: "0 0 16px", fontSize: 15, fontWeight: 700, color: "#f59e0b" }}>⏰ Due for Revision Today ({dueToday.length})</h3>
-            {dueToday.length === 0 ? <div style={{ color: "#10b981", fontSize: 13 }}>✅ Nothing due! You're ahead.</div> : dueToday.map(ch => (
-              <div key={ch.id} style={{ padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", gap: 10, alignItems: "center" }}>
-                <div style={{ width: 8, height: 8, borderRadius: "50%", background: subjects[ch.subject]?.color, flexShrink: 0 }} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: "#e2e8f0" }}>Ch.{ch.num} {ch.name}</div>
-                  <div style={{ fontSize: 11, color: "#64748b" }}>{ch.subject} · Due: {ch.nextRevision}</div>
-                </div>
-                <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, background: STATUS_CONFIG[ch.status]?.bg, color: STATUS_CONFIG[ch.status]?.color, fontWeight: 700 }}>{ch.status}</span>
+        <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 20, padding: 24 }}>
+          <h3 style={{ margin: "0 0 16px", fontSize: 15, fontWeight: 700, color: "#f59e0b" }}>🎯 Today's Focus</h3>
+          {(() => {
+            const planChapters = chapters.filter(ch => dailyPlan.includes(ch.id));
+            const dueChapters = dueToday.filter(ch => !dailyPlan.includes(ch.id));
+            const allToday = [...dueChapters, ...planChapters];
+            
+            return allToday.length === 0 ? (
+              <div style={{ color: "#10b981", fontSize: 13 }}>✅ Nothing scheduled. Add chapters to your daily plan!</div>
+            ) : (
+              <div>
+                {dueChapters.length > 0 && (
+                  <>
+                    <div style={{ fontSize: 11, color: "#ef4444", fontWeight: 700, textTransform: "uppercase", marginBottom: 8, letterSpacing: "0.05em" }}>⚡ Overdue Revisions</div>
+                    {dueChapters.map(ch => (
+                      <div key={ch.id} style={{ padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", gap: 10, alignItems: "center" }}>
+                        <div style={{ width: 8, height: 8, borderRadius: "50%", background: subjects[ch.subject]?.color, flexShrink: 0 }} />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: "#e2e8f0" }}>Ch.{ch.num} {ch.name}</div>
+                          <div style={{ fontSize: 11, color: "#64748b" }}>{ch.subject} · Due: {ch.nextRevision}</div>
+                        </div>
+                        <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, background: STATUS_CONFIG[ch.status]?.bg, color: STATUS_CONFIG[ch.status]?.color, fontWeight: 700 }}>{ch.status}</span>
+                      </div>
+                    ))}
+                    {planChapters.length > 0 && <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.1)" }} />}
+                  </>
+                )}
+                {planChapters.length > 0 && (
+                  <>
+                    <div style={{ fontSize: 11, color: "#c084fc", fontWeight: 700, textTransform: "uppercase", marginBottom: 8, letterSpacing: "0.05em" }}>📋 Your Daily Plan</div>
+                    {planChapters.map(ch => (
+                      <div key={ch.id} style={{ padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", gap: 10, alignItems: "center" }}>
+                        <div style={{ width: 8, height: 8, borderRadius: "50%", background: subjects[ch.subject]?.color, flexShrink: 0 }} />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontSize: 13, fontWeight: 600, color: "#e2e8f0" }}>Ch.{ch.num} {ch.name}</div>
+                          <div style={{ fontSize: 11, color: "#64748b" }}>{ch.subject}</div>
+                        </div>
+                        <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 6, background: "rgba(139,92,246,0.15)", color: "#c4b5fd", fontWeight: 700 }}>New</span>
+                      </div>
+                    ))}
+                  </>
+                )}
               </div>
-            ))}
-          </div>
-
-          <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 20, padding: 24 }}>
-            <h3 style={{ margin: "0 0 16px", fontSize: 15, fontWeight: 700, color: "#ef4444" }}>📚 Never Revised ({notRevised.length})</h3>
-            {notRevised.length === 0 ? <div style={{ color: "#10b981", fontSize: 13 }}>🎉 All chapters revised!</div> : notRevised.slice(0,10).map(ch => (
-              <div key={ch.id} style={{ padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", gap: 10, alignItems: "center" }}>
-                <div style={{ width: 8, height: 8, borderRadius: "50%", background: subjects[ch.subject]?.color, flexShrink: 0 }} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: "#94a3b8" }}>Ch.{ch.num} {ch.name}</div>
-                  <div style={{ fontSize: 11, color: "#64748b" }}>{ch.subject}</div>
-                </div>
-              </div>
-            ))}
-          </div>
+            );
+          })()}
         </div>
       )}
 
