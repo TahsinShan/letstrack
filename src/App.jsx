@@ -422,7 +422,7 @@ export default function App() {
         <div style={{ maxWidth: 1400, margin: "0 auto", display: "flex", alignItems: "center", gap: 0, height: "auto", minHeight: 60, flexWrap: "wrap", paddingTop: 8, paddingBottom: 8 }}>
           <div style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ width: 32, height: 32, borderRadius: 10, background: "linear-gradient(135deg, #6366f1, #8b5cf6)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>📖</div>
-            <span className="nav-brand" style={{ fontFamily: "'Syne', sans-serif", fontWeight: 800, fontSize: 17, background: "linear-gradient(135deg, #818cf8, #c084fc)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>HSC RevisionOS</span>
+            <span className="nav-brand" style={{ fontFamily: "'Syne', sans-serif", fontWeight: 800, fontSize: 17, background: "linear-gradient(135deg, #818cf8, #c084fc)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Cortex Shift</span>
           </div>
 
           {/* XP Bar */}
